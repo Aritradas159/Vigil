@@ -1,0 +1,52 @@
+{
+  "incident_id": "INC-FEDEX-001",
+  "title": "BigQuery Shipment ETL Failure From Upstream Schema Drift",
+  "service": "bq-shipment-transform",
+  "alert_summary": "SEV2: Hourly BigQuery SQL transformation DAG `shipment_events_gold` failed 3 consecutive runs; downstream SLA dashboard stale by 185 minutes.",
+  "logs": [
+    {
+      "id": "EV-001",
+      "source": "airflow/bq-shipment-transform",
+      "timestamp": "2026-12-19T14:05:12Z",
+      "content": "ERROR google.api_core.exceptions.BadRequest: 400 Unrecognized name: tracking_num at [42:18] in query `sql/shipment_events_gold.sql` reading table `raw_logistics.parcel_scans_v2`."
+    },
+    {
+      "id": "EV-002",
+      "source": "data-catalog/schema-registry",
+      "timestamp": "2026-12-19T13:42:00Z",
+      "content": "INFO Schema version v19 registered for `raw_logistics.parcel_scans_v2`: column `tracking_num` (STRING) renamed to `tracking_id` (STRING) by producer `parcel-ingest-svc`."
+    }
+  ],
+  "metrics": [
+    {
+      "id": "EV-003",
+      "source": "prometheus/airflow",
+      "timestamp": "2026-12-19T14:06:00Z",
+      "content": "dag_run_failure_count{dag='shipment_events_gold'}=3; gold_table_freshness_lag_minutes=185 (SLO threshold: 60); raw_ingest_rows_per_min=142000 (normal)."
+    }
+  ],
+  "deployments": [
+    {
+      "id": "EV-004",
+      "source": "github/parcel-ingest-svc",
+      "timestamp": "2026-12-19T13:40:00Z",
+      "content": "Merged PR #418 (commit 9b2e41a): 'Standardize Avro/BigQuery field naming: rename tracking_num -> tracking_id in parcel_scans_v2 emitter'."
+    }
+  ],
+  "config": [
+    {
+      "id": "EV-005",
+      "source": "dbt/models/shipment_events_gold.sql",
+      "timestamp": "2026-12-10T11:00:00Z",
+      "content": "SELECT parcel_id, tracking_num, hub_code, scan_ts FROM `raw_logistics.parcel_scans_v2` WHERE scan_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 HOUR);"
+    }
+  ],
+  "runbooks": [
+    {
+      "id": "EV-006",
+      "source": "runbook/bq-schema-drift.md",
+      "timestamp": "2026-10-20T09:00:00Z",
+      "content": "For breaking column renames: update downstream SQL/dbt model to use COALESCE or alias the new column (`tracking_id AS tracking_num`), validate in staging via `dbt test`, then backfill missed partitions after human approval."
+    }
+  ]
+}

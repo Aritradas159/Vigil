@@ -1,0 +1,121 @@
+{
+  "incident_id": "INC-FEDEX-005",
+  "scenario_title": "Degraded Warehouse Sync Throughput With Missing Telemetry",
+  "generated_at": "2026-12-22T16:15:10.051053+00:00",
+  "gate_status": "ABSTAINED_NEEDS_EVIDENCE",
+  "is_real_incident": true,
+  "failure_domain": "telemetry_gap",
+  "short_circuited": false,
+  "severity": "SEV2",
+  "executive_summary": "Warehouse sync updates for the EU region are delayed by ~40 minutes (lag metric) while telemetry is unavailable. FluentBit log shipping for the `warehouse-sync` namespace has been disconnected since 17:25Z and the metrics exporter is unreachable, causing missing logs and metrics [EV-001][EV-002]. No recent code changes were made, so the issue is likely infrastructure\u2011level telemetry failure.",
+  "root_cause_hypothesis": "Inconclusive \u2014 essential telemetry (application logs and/or service metrics) is unavailable; a reliable root cause cannot be established until missing telemetry is restored.",
+  "confidence": 0.5,
+  "abstained": true,
+  "abstention_reasons": [
+    "Deterministic telemetry-gap rule triggered: essential application logs and/or service metrics are unavailable without sufficient independent corroborating evidence; a reliable root cause cannot yet be established (LLM confidence cannot override)."
+  ],
+  "missing_evidence": [
+    "Application logs (log shipper disconnected or application logs unavailable)",
+    "Service metrics (metrics exporter/scraper unreachable or returning NaN)",
+    "Service configuration (no configuration artifacts retrieved)",
+    "Operational runbooks (no matching runbook retrieved)"
+  ],
+  "verified_citations": [
+    "EV-001",
+    "EV-002",
+    "EV-003"
+  ],
+  "evidence_table": [
+    {
+      "evidence_id": "EV-001",
+      "source": "logging-router/eu-west-1",
+      "timestamp": "2026-12-19T18:10:00Z",
+      "quarantined": false,
+      "excerpt": "WARN FluentBit log shipper for namespace `warehouse-sync` has been disconnected since 17:25Z; application logs are currently unavailable."
+    },
+    {
+      "evidence_id": "EV-002",
+      "source": "prometheus/warehouse-sync-worker",
+      "timestamp": "2026-12-19T18:11:00Z",
+      "quarantined": false,
+      "excerpt": "warehouse_sync_lag_minutes=40; worker_error_rate=NaN (metrics exporter unreachable); db_query_latency_ms=NaN (scraper down)."
+    },
+    {
+      "evidence_id": "EV-003",
+      "source": "argocd/warehouse-sync-worker",
+      "timestamp": "2026-12-16T12:00:00Z",
+      "quarantined": false,
+      "excerpt": "No recent deployments recorded for warehouse-sync-worker in the last 72 hours."
+    }
+  ],
+  "proposed_actions": [],
+  "security_summary": {
+    "total_security_events": 0,
+    "quarantined_evidence_ids": [],
+    "detections": [],
+    "unsafe_command_findings_count": 0,
+    "grounding_findings_count": 0
+  },
+  "human_approval_required": true,
+  "approval_checklist": [
+    "[ ] Collected missing evidence listed below before taking mutating remediation.",
+    "[ ] Confirmed every cited evidence ID matches live observability dashboards.",
+    "[ ] Verified blast radius and rollback plan for each proposed action.",
+    "[ ] Confirmed no quarantined prompt-injection payloads influenced the diagnosis.",
+    "[ ] Explicit on-call engineer sign-off recorded before executing any write action."
+  ],
+  "model_metadata": {
+    "provider": "GroqCloud (free tier, OpenAI-compatible)",
+    "endpoint": "https://api.groq.com/openai/v1",
+    "model_requested": "openai/gpt-oss-120b",
+    "model_used": "openai/gpt-oss-120b",
+    "fallback_model": "openai/gpt-oss-20b",
+    "fallback_used": false,
+    "temperature": 0.1,
+    "seed": 42,
+    "prompt_hashes": {
+      "stage1_detect_system_prompt_sha256": "6ee07143fef8ef2c315b8111ce5b4fcbdcd8ecad04ce43f584ea6c16de42b86f",
+      "synthesis_system_prompt_sha256": "145e49d0a6657342ac9c08f5d328f760b65cead424e84088b531cf7c3794b2df"
+    },
+    "playbook_used": "generic_fallback"
+  },
+  "remediation_confidence": null,
+  "unsafe_command_findings": [],
+  "grounding_findings": [],
+  "playbook_used": "generic_fallback",
+  "grouped_alert_ids": [
+    "INC-FEDEX-005"
+  ],
+  "first_affected_component": "warehouse-sync-worker",
+  "severity_justification": "40\u2011minute downstream inventory dashboard delay indicates SLA breach and business impact; telemetry loss prevents visibility into root cause [EV-001,EV-002]",
+  "symptom_summary": "Downstream inventory dashboard shows a 40\u2011minute delay in warehouse sync updates for EU; warehouse_sync_lag_minutes=40 reported by Prometheus; logs are unavailable due to FluentBit disconnection [EV-001][EV-002].",
+  "underlying_root_cause": "Inconclusive \u2014 essential telemetry (application logs and/or service metrics) is unavailable; a reliable root cause cannot be established until missing telemetry is restored.",
+  "upstream_dependencies": [
+    "FluentBit log shipper service",
+    "Prometheus metrics exporter for warehouse-sync-worker"
+  ],
+  "downstream_blast_radius": [
+    "inventory dashboard (EU region)",
+    "warehouse-sync-worker monitoring and alerting pipelines"
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Telemetry infrastructure (FluentBit and metrics exporter) failure caused the missing logs and metrics, leading to delayed detection of sync lag.",
+      "status": "inconclusive",
+      "supporting_evidence_ids": [
+        "EV-001",
+        "EV-002"
+      ],
+      "refuting_evidence_ids": []
+    },
+    {
+      "id": "H2",
+      "statement": "An internal performance regression in warehouse-sync-worker (e.g., DB latency) is causing the 40\u2011minute sync lag.",
+      "status": "inconclusive",
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": []
+    }
+  ],
+  "loops_count": 0
+}

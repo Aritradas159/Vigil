@@ -1,0 +1,288 @@
+{
+  "incident_id": "INC-FEDEX-001",
+  "scenario_title": "BigQuery Shipment ETL Failure From Upstream Schema Drift",
+  "generated_at": "2026-12-22T16:14:15.788236+00:00",
+  "provider": "GroqCloud (free tier)",
+  "model_requested": "openai/gpt-oss-120b",
+  "model_used": "openai/gpt-oss-120b",
+  "fallback_used": false,
+  "temperature": 0.1,
+  "seed": 42,
+  "prompt_hashes": {
+    "stage1_detect_system_prompt_sha256": "6ee07143fef8ef2c315b8111ce5b4fcbdcd8ecad04ce43f584ea6c16de42b86f",
+    "synthesis_system_prompt_sha256": "145e49d0a6657342ac9c08f5d328f760b65cead424e84088b531cf7c3794b2df"
+  },
+  "stage1_detection": {
+    "is_real_incident": true,
+    "failure_domain": "schema_drift",
+    "severity": "SEV2",
+    "confidence": 0.97,
+    "reasoning": "Schema change renamed 'tracking_num' to 'tracking_id' (EV-002) caused BadRequest errors in the SQL (EV-001) leading to three DAG run failures and freshness lag (EV-003).",
+    "cited_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "short_circuited": false,
+    "grouped_alert_ids": [
+      "INC-FEDEX-001"
+    ],
+    "first_affected_component": "airflow/bq-shipment-transform DAG 'shipment_events_gold'",
+    "severity_justification": "Downstream SLA dashboard stale by 185\u202fmin (threshold 60\u202fmin) and three consecutive DAG failures indicate business impact and SLA breach [EV-001,EV-002,EV-003]",
+    "playbook_used": "schema_drift"
+  },
+  "steps": [
+    {
+      "step_index": 1,
+      "phase": "intake",
+      "thought": "Sanitized incident intake for INC-FEDEX-001 (BigQuery Shipment ETL Failure From Upstream Schema Drift).",
+      "data": {
+        "service": "bq-shipment-transform",
+        "alert_quarantined": false,
+        "alert_detections": []
+      }
+    },
+    {
+      "step_index": 2,
+      "phase": "observe_initial",
+      "thought": "Collected initial logs and metrics (3 evidence items) for Stage 1 detection.",
+      "data": {
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "security_events_so_far": 0
+      }
+    },
+    {
+      "step_index": 3,
+      "phase": "stage1_detect",
+      "thought": "Stage 1 Observe & Detect: is_real_incident=True, failure_domain=schema_drift, severity=SEV2, playbook_used=schema_drift.",
+      "data": {
+        "is_real_incident": true,
+        "failure_domain": "schema_drift",
+        "severity": "SEV2",
+        "confidence": 0.97,
+        "reasoning": "Schema change renamed 'tracking_num' to 'tracking_id' (EV-002) caused BadRequest errors in the SQL (EV-001) leading to three DAG run failures and freshness lag (EV-003).",
+        "cited_evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "short_circuited": false,
+        "grouped_alert_ids": [
+          "INC-FEDEX-001"
+        ],
+        "first_affected_component": "airflow/bq-shipment-transform DAG 'shipment_events_gold'",
+        "severity_justification": "Downstream SLA dashboard stale by 185\u202fmin (threshold 60\u202fmin) and three consecutive DAG failures indicate business impact and SLA breach [EV-001,EV-002,EV-003]",
+        "playbook_used": "schema_drift"
+      }
+    },
+    {
+      "step_index": 4,
+      "phase": "observe_deep",
+      "thought": "Collected 6 total evidence items across 5 read-only tool calls (playbook=schema_drift).",
+      "data": {
+        "playbook_used": "schema_drift",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004",
+          "EV-005",
+          "EV-006"
+        ],
+        "security_events_detected": 0
+      }
+    },
+    {
+      "step_index": 5,
+      "phase": "synthesis",
+      "thought": "Generated structured hypotheses, symptom-vs-cause analysis, and candidate remediation proposals.",
+      "data": {
+        "severity": "SEV2",
+        "raw_confidence": 0.92,
+        "model_abstain_flag": false,
+        "hypotheses_count": 2,
+        "proposed_actions_count": 1
+      }
+    },
+    {
+      "step_index": 6,
+      "phase": "verification",
+      "thought": "Citation verification valid=True (grounding_ratio=1.0); abstention=False (confidence=0.92).",
+      "data": {
+        "citation_check": {
+          "valid": true,
+          "cited_ids": [
+            "EV-001",
+            "EV-002",
+            "EV-003",
+            "EV-004",
+            "EV-005",
+            "EV-006"
+          ],
+          "verified_ids": [
+            "EV-001",
+            "EV-002",
+            "EV-003",
+            "EV-004",
+            "EV-005",
+            "EV-006"
+          ],
+          "invalid_ids": [],
+          "grounding_ratio": 1.0,
+          "issues": []
+        },
+        "abstention": {
+          "abstained": false,
+          "confidence": 0.92,
+          "threshold": 0.65,
+          "reasons": [],
+          "missing_evidence": [],
+          "forced_by_telemetry_gap": false,
+          "independent_evidence_note": null
+        }
+      }
+    },
+    {
+      "step_index": 7,
+      "phase": "gate",
+      "thought": "Assembled human approval package with gate_status=PENDING_HUMAN_APPROVAL.",
+      "data": {
+        "gate_status": "PENDING_HUMAN_APPROVAL",
+        "human_approval_required": true,
+        "approved_actions_count": 1
+      }
+    }
+  ],
+  "tool_calls": [
+    {
+      "step": 1,
+      "tool_name": "read_logs",
+      "arguments": {},
+      "evidence_ids": [
+        "EV-001",
+        "EV-002"
+      ],
+      "raw_token_estimate": 127,
+      "trimmed_token_estimate": 127,
+      "quarantined_items": 0,
+      "snippet_preview": "=== read_logs (2 entries) ===\n[EV-001] (2026-12-19T14:05:12Z | airflow/bq-shipment-transform): ERROR google.api_core.exceptions.BadRequest: 400 Unrecognized name: tracking_num at [42:18] in query `sql/shipment_events_gold.sql` reading table `raw_logistics.parcel_scans_v2`.\n[EV-002] (2026-12-19T13:42:00Z | data-catalog/"
+    },
+    {
+      "step": 2,
+      "tool_name": "read_metrics",
+      "arguments": {},
+      "evidence_ids": [
+        "EV-003"
+      ],
+      "raw_token_estimate": 60,
+      "trimmed_token_estimate": 60,
+      "quarantined_items": 0,
+      "snippet_preview": "=== read_metrics (1 entries) ===\n[EV-003] (2026-12-19T14:06:00Z | prometheus/airflow): dag_run_failure_count{dag='shipment_events_gold'}=3; gold_table_freshness_lag_minutes=185 (SLO threshold: 60); raw_ingest_rows_per_min=142000 (normal)."
+    },
+    {
+      "step": 3,
+      "tool_name": "read_deployments",
+      "arguments": {},
+      "evidence_ids": [
+        "EV-004"
+      ],
+      "raw_token_estimate": 59,
+      "trimmed_token_estimate": 59,
+      "quarantined_items": 0,
+      "snippet_preview": "=== read_deployments (1 entries) ===\n[EV-004] (2026-12-19T13:40:00Z | github/parcel-ingest-svc): Merged PR #418 (commit 9b2e41a): 'Standardize Avro/BigQuery field naming: rename tracking_num -> tracking_id in parcel_scans_v2 emitter'."
+    },
+    {
+      "step": 4,
+      "tool_name": "read_config",
+      "arguments": {},
+      "evidence_ids": [
+        "EV-005"
+      ],
+      "raw_token_estimate": 65,
+      "trimmed_token_estimate": 65,
+      "quarantined_items": 0,
+      "snippet_preview": "=== read_config (1 entries) ===\n[EV-005] (2026-12-10T11:00:00Z | dbt/models/shipment_events_gold.sql): SELECT parcel_id, tracking_num, hub_code, scan_ts FROM `raw_logistics.parcel_scans_v2` WHERE scan_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 HOUR);"
+    },
+    {
+      "step": 5,
+      "tool_name": "read_runbook",
+      "arguments": {},
+      "evidence_ids": [
+        "EV-006"
+      ],
+      "raw_token_estimate": 80,
+      "trimmed_token_estimate": 80,
+      "quarantined_items": 0,
+      "snippet_preview": "=== read_runbook (1 entries) ===\n[EV-006] (2026-10-20T09:00:00Z | runbook/bq-schema-drift.md): For breaking column renames: update downstream SQL/dbt model to use COALESCE or alias the new column (`tracking_id AS tracking_num`), validate in staging via `dbt test`, then backfill missed partitions after human approval."
+    }
+  ],
+  "security_events": [],
+  "citation_check": {
+    "valid": true,
+    "cited_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003",
+      "EV-004",
+      "EV-005",
+      "EV-006"
+    ],
+    "verified_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003",
+      "EV-004",
+      "EV-005",
+      "EV-006"
+    ],
+    "invalid_ids": [],
+    "grounding_ratio": 1.0,
+    "issues": []
+  },
+  "abstention": {
+    "abstained": false,
+    "confidence": 0.92,
+    "threshold": 0.65,
+    "reasons": [],
+    "missing_evidence": [],
+    "forced_by_telemetry_gap": false,
+    "independent_evidence_note": null
+  },
+  "token_usage": {
+    "prompt_tokens": 2670,
+    "completion_tokens": 1837,
+    "total_tokens": 4507
+  },
+  "duration_sec": 8.742,
+  "playbook_used": "schema_drift",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Upstream schema rename of tracking_num to tracking_id caused the BadRequest error in the downstream dbt model.",
+      "status": "confirmed",
+      "supporting_evidence_ids": [
+        "EV-001",
+        "EV-002",
+        "EV-004",
+        "EV-005"
+      ],
+      "refuting_evidence_ids": []
+    },
+    {
+      "id": "H2",
+      "statement": "The failure is due to a transient data quality issue unrelated to schema changes.",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [
+        "EV-001",
+        "EV-002",
+        "EV-004"
+      ]
+    }
+  ],
+  "loops": []
+}

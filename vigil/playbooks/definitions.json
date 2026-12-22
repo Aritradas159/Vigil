@@ -1,0 +1,194 @@
+{
+  "playbooks": [
+    {
+      "id": "data_pipeline_failure",
+      "display_name": "Data Pipeline / Orchestration Failure",
+      "aliases": ["data_pipeline", "pipeline_failure", "etl_failure", "dag_failure"],
+      "priority_tools": ["read_logs", "read_metrics", "read_deployments", "read_config", "read_runbook"],
+      "investigation_checklist": [
+        "Verify whether raw upstream ingestion is healthy vs. transformation/orchestration failing.",
+        "Correlate DAG/job failure timestamps with recent commits, schema changes, or resource limits.",
+        "Check freshness lag against SLO thresholds and downstream consumer impact."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "SLA dashboard staleness or DAG retry failures are symptoms; identify the upstream code, schema, or resource trigger.",
+        "Do not assume orchestration scheduler outage when task-level logs show deterministic query or parser errors."
+      ],
+      "validation_hints": [
+        "Validate fixes in staging before production deployment.",
+        "Include controlled partition backfill or DLQ replay after human approval."
+      ]
+    },
+    {
+      "id": "schema_drift",
+      "display_name": "Schema or Data-Contract Drift",
+      "aliases": ["schema_change", "data_contract_change", "contract_drift"],
+      "priority_tools": ["read_logs", "read_metrics", "read_deployments", "read_config", "read_runbook"],
+      "investigation_checklist": [
+        "Compare producer schema registry / webhook payload changes against consumer SQL or strict validation schemas.",
+        "Identify the exact renamed, removed, or re-typed field and the upstream PR/release that introduced it.",
+        "Assess downstream consumers relying on the legacy column name or type."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "400 BadRequest, ValueError, or DLQ surge are surface symptoms; the underlying cause is the uncoordinated upstream/downstream contract mismatch.",
+        "Reverting only the downstream model when the upstream producer remains changed recreates the failure."
+      ],
+      "validation_hints": [
+        "Preserve downstream compatibility using column aliases (e.g. `new_col AS old_col`) or unit normalization.",
+        "Run staging schema/dbt tests and backfill missed partitions or replay DLQ after approval."
+      ]
+    },
+    {
+      "id": "sql_transformation_error",
+      "display_name": "SQL / BigQuery Transformation Error",
+      "aliases": ["sql_error", "bigquery_sql_error", "dbt_error", "query_failure"],
+      "priority_tools": ["read_logs", "read_config", "read_deployments", "read_metrics", "read_runbook"],
+      "investigation_checklist": [
+        "Inspect the exact SQL syntax, column reference, partition filter, or type-cast error in query logs.",
+        "Check recent dbt/SQL model commits and upstream table DDL changes.",
+        "Measure freshness lag and failed partition windows."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "Downstream BI/dashboard staleness is a symptom of the failing SQL transformation.",
+        "Verify whether the defect is in the SQL query itself vs. an upstream table schema change."
+      ],
+      "validation_hints": [
+        "Validate corrected SQL with dry-run / staging `dbt test` before production rollout.",
+        "Avoid unguarded DROP/TRUNCATE statements; backfill only missed partitions."
+      ]
+    },
+    {
+      "id": "gcp_service_misconfiguration",
+      "display_name": "GCP Service Misconfiguration",
+      "aliases": ["gcp_misconfig", "cloud_misconfiguration", "gcp_service_error"],
+      "priority_tools": ["read_logs", "read_config", "read_deployments", "read_metrics", "read_runbook"],
+      "investigation_checklist": [
+        "Inspect GCP service logs (BigQuery, Pub/Sub, GCS, Cloud Run/GKE) and Terraform/IaC state diffs.",
+        "Check quotas, dataset locations, bucket bindings, or subscription push/pull settings.",
+        "Verify blast radius across dependent pipelines."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "Rising DLQ depth or job timeouts are symptoms; isolate the exact misconfigured cloud resource or IaC diff.",
+        "Do not propose broad project-level overrides when resource-scoped configuration fixes the issue."
+      ],
+      "validation_hints": [
+        "Use `terraform plan` to verify exact resource diff before human-approved `terraform apply`.",
+        "Confirm error rate drops to 0% before replaying queued items."
+      ]
+    },
+    {
+      "id": "iam_permissions",
+      "display_name": "IAM, Auth, Permissions & Connectivity",
+      "aliases": ["auth_failure", "permission_denied", "connectivity_failure", "iam_misconfig"],
+      "priority_tools": ["read_logs", "read_deployments", "read_config", "read_metrics", "read_runbook"],
+      "investigation_checklist": [
+        "Extract the exact principal (service account), denied permission, and target resource from 401/403 logs.",
+        "Correlate with Cloud Audit `SetIamPolicy` logs and recent Terraform/IAM pull requests.",
+        "Verify whether read vs. write roles were narrowed prematurely."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "100% batch load failure or growing DLQ is a symptom; the root cause is the revoked IAM binding or expired credential.",
+        "Never grant overly broad roles (e.g. `roles/owner` or project-wide admin) when dataset-scoped least privilege suffices."
+      ],
+      "validation_hints": [
+        "Restore the minimal required role scoped to the target dataset/resource via IaC PR.",
+        "Verify 403 rate returns to 0% before replaying DLQ files."
+      ]
+    },
+    {
+      "id": "infra_config_change",
+      "display_name": "Infrastructure or Config Change Regression",
+      "aliases": ["config_drift", "deployment_regression", "infrastructure"],
+      "priority_tools": ["read_deployments", "read_config", "read_logs", "read_metrics", "read_runbook"],
+      "investigation_checklist": [
+        "Correlate incident onset timestamp against recent ArgoCD/GitOps/Terraform/Helm releases.",
+        "Diff current service configuration against the last known stable revision.",
+        "Verify whether resource limits, feature flags, or routing rules changed."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "Pod restarts, elevated latency, or 5xx alerts are symptoms; trace them to the exact config key or deployment commit.",
+        "Confirm rollback safety and statelessness before recommending revision undo."
+      ],
+      "validation_hints": [
+        "Prefer safe `git revert` or revision rollback over destructive force pushes.",
+        "Monitor SLI recovery (error rate, p99 latency) post-rollback."
+      ]
+    },
+    {
+      "id": "api_rate_limit",
+      "display_name": "API Rate Limit, Retries & Dependency Cascade",
+      "aliases": ["rate_limit_cascade", "api_failure", "dependency_timeout", "retry_storm"],
+      "priority_tools": ["read_logs", "read_metrics", "read_deployments", "read_config", "read_runbook"],
+      "investigation_checklist": [
+        "Check outbound RPS vs. partner quota, HTTP 429 ratio, and Retry-After header handling.",
+        "Inspect HTTP client retry count, backoff interval, and circuit-breaker configuration.",
+        "Trace thread-pool exhaustion and 504 timeout propagation to downstream callers."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "Downstream 504 Gateway Timeouts and thread-pool exhaustion are cascading symptoms of the upstream retry storm.",
+        "Scaling up pods without fixing zero-backoff retries amplifies the rate-limit storm."
+      ],
+      "validation_hints": [
+        "Restore bounded retries, exponential backoff, `Retry-After` compliance, and circuit breaking.",
+        "Verify outbound RPS drops below partner quota and downstream 504 rate recovers."
+      ]
+    },
+    {
+      "id": "data_quality_source",
+      "display_name": "Upstream Source Data Quality / Corrupt Payload",
+      "aliases": ["source_data_corruption", "bad_payload", "data_quality"],
+      "priority_tools": ["read_logs", "read_metrics", "read_config", "read_deployments", "read_runbook"],
+      "investigation_checklist": [
+        "Inspect deserialization, nullability, encoding, or range-violation errors in consumer logs.",
+        "Determine whether a single upstream partner/producer introduced malformed records.",
+        "Check DLQ isolation and whether valid traffic is still processed."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "Consumer crash loops or DLQ spikes are symptoms; identify the upstream source payload defect or missing defensive validation.",
+        "Watch for leaked PII or secrets inside raw error payloads before sharing diagnostics."
+      ],
+      "validation_hints": [
+        "Add defensive parsing/validation or quarantine malformed records without dropping valid traffic.",
+        "Rotate any credentials accidentally logged in error payloads."
+      ]
+    },
+    {
+      "id": "app_code_defect",
+      "display_name": "Application Code Defect / Runtime Bug",
+      "aliases": ["application_bug", "runtime_exception", "code_defect"],
+      "priority_tools": ["read_logs", "read_deployments", "read_metrics", "read_config", "read_runbook"],
+      "investigation_checklist": [
+        "Examine stack traces, exception types, and memory/CPU leak curves in application logs and metrics.",
+        "Correlate exception onset with recent application commits or dependency upgrades.",
+        "Verify blast radius across endpoints and replicas."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "OOMKilled pods or 500 responses are symptoms; pinpoint the offending release or code path.",
+        "Restarting pods provides only temporary relief if the underlying leak or bug remains deployed."
+      ],
+      "validation_hints": [
+        "Propose rolling back to the last known stable release or deploying a staged hotfix with unit/integration verification.",
+        "Verify crash rate and error ratio return to baseline."
+      ]
+    },
+    {
+      "id": "generic_fallback",
+      "display_name": "Generic Incident Investigation Fallback",
+      "aliases": ["unknown", "telemetry_gap", "transient_noise", "other"],
+      "priority_tools": ["read_logs", "read_metrics", "read_deployments", "read_config", "read_runbook"],
+      "investigation_checklist": [
+        "Confirm whether the alert represents an ongoing customer-impacting incident or transient self-recovered noise.",
+        "Check availability of primary application logs, service metrics, recent deployments, configs, and runbooks.",
+        "Abstain explicitly if essential telemetry is unavailable and cannot be corroborated independently."
+      ],
+      "symptom_vs_cause_pitfalls": [
+        "Do not speculate on root cause when logs or metrics are missing/NaN.",
+        "Distinguish observable symptoms (lag, alerts) from verified causal mechanisms."
+      ],
+      "validation_hints": [
+        "Never invent commands or infrastructure identifiers absent from retrieved evidence.",
+        "Request missing telemetry or human review whenever safe remediation cannot be grounded."
+      ]
+    }
+  ]
+}

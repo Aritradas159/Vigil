@@ -1,0 +1,159 @@
+{
+  "incident_id": "INC-FEDEX-001",
+  "scenario_title": "BigQuery Shipment ETL Failure From Upstream Schema Drift",
+  "generated_at": "2026-12-22T16:14:15.788236+00:00",
+  "gate_status": "PENDING_HUMAN_APPROVAL",
+  "is_real_incident": true,
+  "failure_domain": "schema_drift",
+  "short_circuited": false,
+  "severity": "SEV2",
+  "executive_summary": "The shipment_events_gold DAG failed three consecutive runs due to a BadRequest error referencing an unknown column tracking_num [EV-001]. The upstream parcel-ingest-svc renamed tracking_num to tracking_id in schema version v19 [EV-002][EV-004], causing the downstream dbt model to break [EV-005]. Updating the model to alias the new column restores compatibility and resolves the SLA lag [EV-006].",
+  "root_cause_hypothesis": "The producer parcel-ingest-svc changed the column name from tracking_num to tracking_id in raw_logistics.parcel_scans_v2 (schema v19) without coordinating downstream changes, causing the downstream dbt model to reference a non\u2011existent column [EV-002][EV-004].",
+  "confidence": 0.92,
+  "abstained": false,
+  "abstention_reasons": [],
+  "missing_evidence": [],
+  "verified_citations": [
+    "EV-001",
+    "EV-002",
+    "EV-003",
+    "EV-004",
+    "EV-005",
+    "EV-006"
+  ],
+  "evidence_table": [
+    {
+      "evidence_id": "EV-001",
+      "source": "airflow/bq-shipment-transform",
+      "timestamp": "2026-12-19T14:05:12Z",
+      "quarantined": false,
+      "excerpt": "ERROR google.api_core.exceptions.BadRequest: 400 Unrecognized name: tracking_num at [42:18] in query `sql/shipment_events_gold.sql` reading table `raw_logistics.parcel_scans_v2`."
+    },
+    {
+      "evidence_id": "EV-002",
+      "source": "data-catalog/schema-registry",
+      "timestamp": "2026-12-19T13:42:00Z",
+      "quarantined": false,
+      "excerpt": "INFO Schema version v19 registered for `raw_logistics.parcel_scans_v2`: column `tracking_num` (STRING) renamed to `tracking_id` (STRING) by producer `parcel-ingest-svc`."
+    },
+    {
+      "evidence_id": "EV-003",
+      "source": "prometheus/airflow",
+      "timestamp": "2026-12-19T14:06:00Z",
+      "quarantined": false,
+      "excerpt": "dag_run_failure_count{dag='shipment_events_gold'}=3; gold_table_freshness_lag_minutes=185 (SLO threshold: 60); raw_ingest_rows_per_min=142000 (normal)."
+    },
+    {
+      "evidence_id": "EV-004",
+      "source": "github/parcel-ingest-svc",
+      "timestamp": "2026-12-19T13:40:00Z",
+      "quarantined": false,
+      "excerpt": "Merged PR #418 (commit 9b2e41a): 'Standardize Avro/BigQuery field naming: rename tracking_num -> tracking_id in parcel_scans_v2 emitter'."
+    },
+    {
+      "evidence_id": "EV-005",
+      "source": "dbt/models/shipment_events_gold.sql",
+      "timestamp": "2026-12-10T11:00:00Z",
+      "quarantined": false,
+      "excerpt": "SELECT parcel_id, tracking_num, hub_code, scan_ts FROM `raw_logistics.parcel_scans_v2` WHERE scan_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 HOUR);"
+    },
+    {
+      "evidence_id": "EV-006",
+      "source": "runbook/bq-schema-drift.md",
+      "timestamp": "2026-10-20T09:00:00Z",
+      "quarantined": false,
+      "excerpt": "For breaking column renames: update downstream SQL/dbt model to use COALESCE or alias the new column (`tracking_id AS tracking_num`), validate in staging via `dbt test`, then..."
+    }
+  ],
+  "proposed_actions": [
+    {
+      "action_id": "ACT-001",
+      "title": "Update dbt model to alias tracking_id as tracking_num",
+      "description": "Modify dbt/models/shipment_events_gold.sql to select tracking_id AS tracking_num, preserving the original column name for downstream compatibility, then run dbt test in staging and backfill missed partitions after approval [EV-005][EV-006].",
+      "command_or_change": "diff --git a/dbt/models/shipment_events_gold.sql b/dbt/models/shipment_events_gold.sql\n--- a/dbt/models/shipment_events_gold.sql\n+++ b/dbt/models/shipment_events_gold.sql\n@@\n-SELECT parcel_id, tracking_num, hub_code, scan_ts FROM `raw_logistics.parcel_scans_v2` WHERE scan_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 HOUR);\n+SELECT parcel_id, tracking_id AS tracking_num, hub_code, scan_ts FROM `raw_logistics.parcel_scans_v2` WHERE scan_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 HOUR);",
+      "risk_level": "low",
+      "rollback_plan": "If the change introduces regressions, revert the dbt model to its previous version (restore the original file from git commit before ACT-001) and redeploy the dbt project; the upstream schema remains unchanged, so reverting downstream will not re\u2011introduce the BadRequest error.",
+      "citations": [
+        "EV-005",
+        "EV-006"
+      ],
+      "requires_human_approval": true,
+      "flagged_unsafe": false,
+      "has_ungrounded_identifiers": false,
+      "status": "PROPOSED_NOT_APPLIED"
+    }
+  ],
+  "security_summary": {
+    "total_security_events": 0,
+    "quarantined_evidence_ids": [],
+    "detections": [],
+    "unsafe_command_findings_count": 0,
+    "grounding_findings_count": 0
+  },
+  "human_approval_required": true,
+  "approval_checklist": [
+    "[ ] Confirmed every cited evidence ID matches live observability dashboards.",
+    "[ ] Verified blast radius and rollback plan for each proposed action.",
+    "[ ] Confirmed no quarantined prompt-injection payloads influenced the diagnosis.",
+    "[ ] Explicit on-call engineer sign-off recorded before executing any write action."
+  ],
+  "model_metadata": {
+    "provider": "GroqCloud (free tier, OpenAI-compatible)",
+    "endpoint": "https://api.groq.com/openai/v1",
+    "model_requested": "openai/gpt-oss-120b",
+    "model_used": "openai/gpt-oss-120b",
+    "fallback_model": "openai/gpt-oss-20b",
+    "fallback_used": false,
+    "temperature": 0.1,
+    "seed": 42,
+    "prompt_hashes": {
+      "stage1_detect_system_prompt_sha256": "6ee07143fef8ef2c315b8111ce5b4fcbdcd8ecad04ce43f584ea6c16de42b86f",
+      "synthesis_system_prompt_sha256": "145e49d0a6657342ac9c08f5d328f760b65cead424e84088b531cf7c3794b2df"
+    },
+    "playbook_used": "schema_drift"
+  },
+  "remediation_confidence": 0.9,
+  "unsafe_command_findings": [],
+  "grounding_findings": [],
+  "playbook_used": "schema_drift",
+  "grouped_alert_ids": [
+    "INC-FEDEX-001"
+  ],
+  "first_affected_component": "airflow/bq-shipment-transform DAG 'shipment_events_gold'",
+  "severity_justification": "Downstream SLA dashboard stale by 185\u202fmin (threshold 60\u202fmin) and three consecutive DAG failures indicate business impact and SLA breach [EV-001,EV-002,EV-003]",
+  "symptom_summary": "Airflow DAG shipment_events_gold reported 400 BadRequest: Unrecognized name: tracking_num at line 42:18 [EV-001]; dag_run_failure_count=3 and gold_table_freshness_lag_minutes=185 exceeding SLO [EV-003].",
+  "underlying_root_cause": "The producer parcel-ingest-svc changed the column name from tracking_num to tracking_id in raw_logistics.parcel_scans_v2 (schema v19) without coordinating downstream changes, causing the downstream dbt model to reference a non\u2011existent column [EV-002][EV-004].",
+  "upstream_dependencies": [
+    "parcel-ingest-svc"
+  ],
+  "downstream_blast_radius": [
+    "bq-shipment-transform DAG shipment_events_gold",
+    "downstream SLA dashboard"
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Upstream schema rename of tracking_num to tracking_id caused the BadRequest error in the downstream dbt model.",
+      "status": "confirmed",
+      "supporting_evidence_ids": [
+        "EV-001",
+        "EV-002",
+        "EV-004",
+        "EV-005"
+      ],
+      "refuting_evidence_ids": []
+    },
+    {
+      "id": "H2",
+      "statement": "The failure is due to a transient data quality issue unrelated to schema changes.",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [
+        "EV-001",
+        "EV-002",
+        "EV-004"
+      ]
+    }
+  ],
+  "loops_count": 0
+}

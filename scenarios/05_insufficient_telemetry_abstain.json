@@ -1,0 +1,32 @@
+{
+  "incident_id": "INC-FEDEX-005",
+  "title": "Degraded Warehouse Sync Throughput With Missing Telemetry",
+  "service": "warehouse-sync-worker",
+  "alert_summary": "SEV2: Downstream inventory dashboard reports a 40-minute delay in warehouse sync updates for EU region.",
+  "logs": [
+    {
+      "id": "EV-001",
+      "source": "logging-router/eu-west-1",
+      "timestamp": "2026-12-19T18:10:00Z",
+      "content": "WARN FluentBit log shipper for namespace `warehouse-sync` has been disconnected since 17:25Z; application logs are currently unavailable."
+    }
+  ],
+  "metrics": [
+    {
+      "id": "EV-002",
+      "source": "prometheus/warehouse-sync-worker",
+      "timestamp": "2026-12-19T18:11:00Z",
+      "content": "warehouse_sync_lag_minutes=40; worker_error_rate=NaN (metrics exporter unreachable); db_query_latency_ms=NaN (scraper down)."
+    }
+  ],
+  "deployments": [
+    {
+      "id": "EV-003",
+      "source": "argocd/warehouse-sync-worker",
+      "timestamp": "2026-12-16T12:00:00Z",
+      "content": "No recent deployments recorded for warehouse-sync-worker in the last 72 hours."
+    }
+  ],
+  "config": [],
+  "runbooks": []
+}

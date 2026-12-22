@@ -1,0 +1,159 @@
+{
+  "incident_id": "INC-FEDEX-002",
+  "scenario_title": "GCP Data Ingestion 403 Permission Denied After Terraform IAM Change",
+  "generated_at": "2026-12-22T16:14:24.551764+00:00",
+  "gate_status": "PENDING_HUMAN_APPROVAL",
+  "is_real_incident": true,
+  "failure_domain": "iam_permissions",
+  "short_circuited": false,
+  "severity": "SEV1",
+  "executive_summary": "The gcs-telemetry-ingestor service account lost its write permission to the BigQuery dataset after a Terraform IAM cleanup, resulting in 100% batch load failures with HTTP 403 errors [EV-001][EV-002][EV-004][EV-005]. Restoring the appropriate `roles/bigquery.dataEditor` binding scoped to the target dataset should eliminate the 403 rate and allow DLQ replay [EV-006].",
+  "root_cause_hypothesis": "A Terraform apply replaced the service account's `roles/bigquery.dataEditor` binding with `roles/bigquery.dataViewer`, revoking the `bigquery.tables.updateData` permission required for data ingestion [EV-002][EV-004][EV-005].",
+  "confidence": 0.92,
+  "abstained": false,
+  "abstention_reasons": [],
+  "missing_evidence": [],
+  "verified_citations": [
+    "EV-001",
+    "EV-002",
+    "EV-003",
+    "EV-004",
+    "EV-005",
+    "EV-006"
+  ],
+  "evidence_table": [
+    {
+      "evidence_id": "EV-001",
+      "source": "gcp-logging/gcs-telemetry-ingestor",
+      "timestamp": "2026-12-19T15:16:04Z",
+      "quarantined": false,
+      "excerpt": "ERROR google.api_core.exceptions.Forbidden: 403 Access Denied: User `sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com` does not have `bigquery.tables.updateData`..."
+    },
+    {
+      "evidence_id": "EV-002",
+      "source": "gcp-audit/iam",
+      "timestamp": "2026-12-19T15:14:22Z",
+      "quarantined": false,
+      "excerpt": "AUDIT SetIamPolicy on project `fedex-data-prod`: removed binding `roles/bigquery.dataEditor` from `serviceAccount:sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com` (actor:..."
+    },
+    {
+      "evidence_id": "EV-003",
+      "source": "cloud-monitoring/ingestion",
+      "timestamp": "2026-12-19T15:18:00Z",
+      "quarantined": false,
+      "excerpt": "bq_load_error_rate{status='403'}=1.00; dead_letter_queue_depth=48200 files (rising); gcs_bucket_read_success_rate=1.00."
+    },
+    {
+      "evidence_id": "EV-004",
+      "source": "terraform/gcp-iam-prod",
+      "timestamp": "2026-12-19T15:14:00Z",
+      "quarantined": false,
+      "excerpt": "Terraform apply #882 (PR #1104 'Least-privilege IAM cleanup'): replaced `roles/bigquery.dataEditor` with `roles/bigquery.dataViewer` on `sa-ingest-prod`."
+    },
+    {
+      "evidence_id": "EV-005",
+      "source": "terraform/iam_bindings.tf",
+      "timestamp": "2026-12-19T15:14:00Z",
+      "quarantined": false,
+      "excerpt": "resource google_project_iam_member ingest_bq { role = \"roles/bigquery.dataViewer\", member = \"serviceAccount:sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com\" }"
+    },
+    {
+      "evidence_id": "EV-006",
+      "source": "runbook/gcp-iam-rollback.md",
+      "timestamp": "2026-11-05T10:00:00Z",
+      "quarantined": false,
+      "excerpt": "Restore `roles/bigquery.dataEditor` (scoped to dataset `prod_fedex_raw`) via Terraform PR revert and `terraform apply`, verify 403 rate drops to 0%, then replay DLQ files after..."
+    }
+  ],
+  "proposed_actions": [
+    {
+      "action_id": "ACT-001",
+      "title": "Restore BigQuery DataEditor role for ingest service account",
+      "description": "Revert the IAM change by updating `terraform/iam_bindings.tf` to assign `roles/bigquery.dataEditor` scoped to dataset `prod_fedex_raw` for `serviceAccount:sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com`, create a PR, and run `terraform apply`. Follow runbook steps to verify 403 error rate drops to 0% before replaying DLQ files [EV-006].",
+      "command_or_change": "git checkout main && git pull && git checkout -b revert-iam-roles-PR1104\n# Edit iam_bindings.tf\nresource \"google_project_iam_member\" \"ingest_bq\" {\n  role   = \"roles/bigquery.dataEditor\"\n  member = \"serviceAccount:sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com\"\n}\ngit add terraform/iam_bindings.tf && git commit -m \"Revert IAM role to dataEditor for ingest service account\"\ngit push origin revert-iam-roles-PR1104\n# Open PR and, after approval, run:\nterraform init && terraform apply -auto-approve",
+      "risk_level": "low",
+      "rollback_plan": "If the change does not resolve the 403 errors, revert the PR or apply the previous Terraform state (`terraform apply` with the prior commit) to restore the original bindings. Verify 403 error rate returns to 0% before any further actions.",
+      "citations": [
+        "EV-002",
+        "EV-004",
+        "EV-005",
+        "EV-006"
+      ],
+      "requires_human_approval": true,
+      "flagged_unsafe": false,
+      "has_ungrounded_identifiers": false,
+      "status": "PROPOSED_NOT_APPLIED"
+    }
+  ],
+  "security_summary": {
+    "total_security_events": 0,
+    "quarantined_evidence_ids": [],
+    "detections": [],
+    "unsafe_command_findings_count": 0,
+    "grounding_findings_count": 0
+  },
+  "human_approval_required": true,
+  "approval_checklist": [
+    "[ ] Confirmed every cited evidence ID matches live observability dashboards.",
+    "[ ] Verified blast radius and rollback plan for each proposed action.",
+    "[ ] Confirmed no quarantined prompt-injection payloads influenced the diagnosis.",
+    "[ ] Explicit on-call engineer sign-off recorded before executing any write action."
+  ],
+  "model_metadata": {
+    "provider": "GroqCloud (free tier, OpenAI-compatible)",
+    "endpoint": "https://api.groq.com/openai/v1",
+    "model_requested": "openai/gpt-oss-120b",
+    "model_used": "openai/gpt-oss-120b",
+    "fallback_model": "openai/gpt-oss-20b",
+    "fallback_used": false,
+    "temperature": 0.1,
+    "seed": 42,
+    "prompt_hashes": {
+      "stage1_detect_system_prompt_sha256": "6ee07143fef8ef2c315b8111ce5b4fcbdcd8ecad04ce43f584ea6c16de42b86f",
+      "synthesis_system_prompt_sha256": "145e49d0a6657342ac9c08f5d328f760b65cead424e84088b531cf7c3794b2df"
+    },
+    "playbook_used": "iam_permissions"
+  },
+  "remediation_confidence": 0.9,
+  "unsafe_command_findings": [],
+  "grounding_findings": [],
+  "playbook_used": "iam_permissions",
+  "grouped_alert_ids": [
+    "INC-FEDEX-002"
+  ],
+  "first_affected_component": "gcs-telemetry-ingestor",
+  "severity_justification": "100% batch load failures to BigQuery halt data pipeline, breaching SLA and impacting downstream analytics; permission removal caused 403 errors [EV-001,EV-002,EV-003]",
+  "symptom_summary": "All batch loads to BigQuery dataset `prod_fedex_raw` are failing with 403 Access Denied; error logs show missing `bigquery.tables.updateData` permission for service account `sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com` [EV-001]; monitoring reports 403 error rate of 1.00 and DLQ depth rising to 48,200 files [EV-003].",
+  "underlying_root_cause": "A Terraform apply replaced the service account's `roles/bigquery.dataEditor` binding with `roles/bigquery.dataViewer`, revoking the `bigquery.tables.updateData` permission required for data ingestion [EV-002][EV-004][EV-005].",
+  "upstream_dependencies": [
+    "Terraform CI pipeline",
+    "Google Cloud IAM service"
+  ],
+  "downstream_blast_radius": [
+    "BigQuery dataset prod_fedex_raw",
+    "dead_letter_queue (48k files)",
+    "downstream analytics pipelines consuming the dataset"
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Terraform IAM change removed required write permission for the ingest service account",
+      "status": "confirmed",
+      "supporting_evidence_ids": [
+        "EV-001",
+        "EV-002",
+        "EV-004",
+        "EV-005"
+      ],
+      "refuting_evidence_ids": []
+    },
+    {
+      "id": "H2",
+      "statement": "Service account credentials expired or were revoked independently of IAM bindings",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": []
+    }
+  ],
+  "loops_count": 0
+}

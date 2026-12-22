@@ -1,0 +1,38 @@
+{
+  "incident_id": "INC-FEDEX-004",
+  "title": "Transient CPU & Latency Blip on Route Optimizer (Self-Recovered)",
+  "service": "route-optimizer-api",
+  "alert_summary": "SEV3 Alert: route-optimizer-api CPU briefly touched 86% and p95 latency hit 620ms for 45 seconds at 17:01Z.",
+  "logs": [
+    {
+      "id": "EV-001",
+      "source": "app/route-optimizer-api",
+      "timestamp": "2026-12-19T17:01:20Z",
+      "content": "INFO Scheduled regional cache warm-up completed in 38s. Zero errors, zero dropped requests, all health checks passing."
+    },
+    {
+      "id": "EV-002",
+      "source": "k8s/route-optimizer-api",
+      "timestamp": "2026-12-19T17:03:00Z",
+      "content": "INFO Pod status: 6/6 Ready, 0 restarts in last 24h. Alert condition cleared automatically at 17:02:05Z."
+    }
+  ],
+  "metrics": [
+    {
+      "id": "EV-003",
+      "source": "prometheus/route-optimizer-api",
+      "timestamp": "2026-12-19T17:05:00Z",
+      "content": "cpu_utilization_current=24% (brief peak 86% from 17:01:00Z to 17:01:45Z); p95_latency_ms_current=115ms (SLO: 500ms); http_5xx_rate=0.0000; customer_impact=none."
+    }
+  ],
+  "deployments": [
+    {
+      "id": "EV-004",
+      "source": "argocd/route-optimizer-api",
+      "timestamp": "2026-12-15T09:00:00Z",
+      "content": "No deployments or config changes in the last 4 days."
+    }
+  ],
+  "config": [],
+  "runbooks": []
+}

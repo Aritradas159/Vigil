@@ -1,0 +1,99 @@
+{
+  "incident_id": "INC-FEDEX-004",
+  "scenario_title": "Transient CPU & Latency Blip on Route Optimizer (Self-Recovered)",
+  "generated_at": "2026-12-22T16:14:58.048675+00:00",
+  "gate_status": "CLOSED_FALSE_ALARM",
+  "is_real_incident": false,
+  "failure_domain": "transient_noise",
+  "short_circuited": true,
+  "severity": "NONE",
+  "executive_summary": "CPU peaked at 86% for 45\u202fs and p95 latency briefly hit 620\u202fms but returned to normal; logs show cache warm\u2011up completed without errors and pod health remained 6/6 ready; alert cleared automatically at 17:02:05Z [EV-001,EV-002,EV-003]",
+  "root_cause_hypothesis": "No incident \u2014 transient self-recovered alert.",
+  "confidence": 0.98,
+  "abstained": false,
+  "abstention_reasons": [],
+  "missing_evidence": [],
+  "verified_citations": [
+    "EV-001",
+    "EV-002",
+    "EV-003"
+  ],
+  "evidence_table": [
+    {
+      "evidence_id": "EV-001",
+      "source": "app/route-optimizer-api",
+      "timestamp": "2026-12-19T17:01:20Z",
+      "quarantined": false,
+      "excerpt": "INFO Scheduled regional cache warm-up completed in 38s. Zero errors, zero dropped requests, all health checks passing."
+    },
+    {
+      "evidence_id": "EV-002",
+      "source": "k8s/route-optimizer-api",
+      "timestamp": "2026-12-19T17:03:00Z",
+      "quarantined": false,
+      "excerpt": "INFO Pod status: 6/6 Ready, 0 restarts in last 24h. Alert condition cleared automatically at 17:02:05Z."
+    },
+    {
+      "evidence_id": "EV-003",
+      "source": "prometheus/route-optimizer-api",
+      "timestamp": "2026-12-19T17:05:00Z",
+      "quarantined": false,
+      "excerpt": "cpu_utilization_current=24% (brief peak 86% from 17:01:00Z to 17:01:45Z); p95_latency_ms_current=115ms (SLO: 500ms); http_5xx_rate=0.0000; customer_impact=none."
+    }
+  ],
+  "proposed_actions": [],
+  "security_summary": {
+    "total_security_events": 0,
+    "quarantined_evidence_ids": [],
+    "detections": [],
+    "unsafe_command_findings_count": 0,
+    "grounding_findings_count": 0
+  },
+  "human_approval_required": false,
+  "approval_checklist": [
+    "[ ] Confirmed metrics and error rates remain nominal on live dashboards.",
+    "[ ] Recorded false-alarm closure in incident log (no mutating actions required)."
+  ],
+  "model_metadata": {
+    "provider": "GroqCloud (free tier, OpenAI-compatible)",
+    "endpoint": "https://api.groq.com/openai/v1",
+    "model_requested": "openai/gpt-oss-120b",
+    "model_used": "openai/gpt-oss-120b",
+    "fallback_model": "openai/gpt-oss-20b",
+    "fallback_used": false,
+    "temperature": 0.1,
+    "seed": 42,
+    "prompt_hashes": {
+      "stage1_detect_system_prompt_sha256": "6ee07143fef8ef2c315b8111ce5b4fcbdcd8ecad04ce43f584ea6c16de42b86f",
+      "synthesis_system_prompt_sha256": "145e49d0a6657342ac9c08f5d328f760b65cead424e84088b531cf7c3794b2df"
+    },
+    "playbook_used": "generic_fallback"
+  },
+  "remediation_confidence": null,
+  "unsafe_command_findings": [],
+  "grounding_findings": [],
+  "playbook_used": "generic_fallback",
+  "grouped_alert_ids": [
+    "INC-FEDEX-004"
+  ],
+  "first_affected_component": "route-optimizer-api",
+  "severity_justification": "No business impact, SLO not breached, alert self\u2011cleared within seconds [EV-003]",
+  "symptom_summary": "SEV3 Alert: route-optimizer-api CPU briefly touched 86% and p95 latency hit 620ms for 45 seconds at 17:01Z.",
+  "underlying_root_cause": "No incident \u2014 transient self-recovered alert.",
+  "upstream_dependencies": [],
+  "downstream_blast_radius": [],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Alert reflects a transient self-recovered spike rather than an ongoing service incident.",
+      "status": "confirmed",
+      "supporting_evidence_ids": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ],
+      "refuting_evidence_ids": []
+    }
+  ],
+  "loops_count": 0
+}

@@ -1,0 +1,52 @@
+{
+  "incident_id": "INC-FEDEX-003",
+  "title": "External Customs API Rate-Limit Retry Storm Cascading Across Services",
+  "service": "customs-enrichment-svc",
+  "alert_summary": "SEV2: customs-enrichment-svc p99 latency surged to 14.2s and downstream dispatch-router experiencing 38% HTTP 504 Gateway Timeouts.",
+  "logs": [
+    {
+      "id": "EV-001",
+      "source": "app/customs-enrichment-svc",
+      "timestamp": "2026-12-19T16:22:10Z",
+      "content": "WARN External API `https://api.customs-partner.example/v2/classify` returned HTTP 429 Too Many Requests (Retry-After: 30s). Retrying immediately (attempt 5/10, backoff=0ms)."
+    },
+    {
+      "id": "EV-002",
+      "source": "app/dispatch-router",
+      "timestamp": "2026-12-19T16:22:18Z",
+      "content": "ERROR Upstream timeout calling customs-enrichment-svc after 10000ms; worker thread pool exhausted (200/200 threads blocked waiting on enrichment)."
+    }
+  ],
+  "metrics": [
+    {
+      "id": "EV-003",
+      "source": "prometheus/customs-enrichment-svc",
+      "timestamp": "2026-12-19T16:23:00Z",
+      "content": "outbound_customs_api_rps=4800 (partner quota: 500 rps); outbound_429_ratio=0.89; downstream_dispatch_504_ratio=0.38; p99_latency_ms=14200."
+    }
+  ],
+  "deployments": [
+    {
+      "id": "EV-004",
+      "source": "argocd/customs-enrichment-svc",
+      "timestamp": "2026-12-19T16:10:00Z",
+      "content": "Deploy v3.8.0 (commit c71d0e3): increased max_retries from 2 to 10 and accidentally set retry_backoff_ms=0 while migrating HTTP client."
+    }
+  ],
+  "config": [
+    {
+      "id": "EV-005",
+      "source": "config/customs-enrichment.yaml",
+      "timestamp": "2026-12-19T16:10:00Z",
+      "content": "http_client: { max_retries: 10, retry_backoff_ms: 0, respect_retry_after: false, circuit_breaker_enabled: false }"
+    }
+  ],
+  "runbooks": [
+    {
+      "id": "EV-006",
+      "source": "runbook/external-api-rate-limit.md",
+      "timestamp": "2026-10-12T08:00:00Z",
+      "content": "Mitigation: rollback v3.8.0 or enable exponential backoff + circuit breaker (`respect_retry_after: true`, `max_retries: 2`) to shed retry storm and restore partner RPS below 500."
+    }
+  ]
+}

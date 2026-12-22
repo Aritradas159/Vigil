@@ -1,0 +1,174 @@
+{
+  "incident_id": "INC-FEDEX-003",
+  "scenario_title": "External Customs API Rate-Limit Retry Storm Cascading Across Services",
+  "generated_at": "2026-12-22T16:14:37.963255+00:00",
+  "gate_status": "PENDING_HUMAN_APPROVAL",
+  "is_real_incident": true,
+  "failure_domain": "api_rate_limit",
+  "short_circuited": false,
+  "severity": "SEV2",
+  "executive_summary": "The customs-enrichment-svc deployment v3.8.0 introduced a zero\u2011backoff, high\u2011retry HTTP client configuration that ignored Retry\u2011After headers, causing an immediate retry storm on 429 responses and exceeding the partner quota (500\u202frps) [EV-004][EV-005][EV-003]. This storm saturated the service thread pool, produced 504 timeouts in dispatch\u2011router, and drove p99 latency to 14.2\u202fs [EV-001][EV-002][EV-003].",
+  "root_cause_hypothesis": "Misconfigured HTTP client in v3.8.0 (max_retries=10, retry_backoff_ms=0, respect_retry_after=false, circuit_breaker_enabled=false) caused immediate retries on 429 responses, breaching partner rate limits and cascading timeouts downstream [EV-004][EV-005][EV-001][EV-003]",
+  "confidence": 0.88,
+  "abstained": false,
+  "abstention_reasons": [],
+  "missing_evidence": [],
+  "verified_citations": [
+    "EV-001",
+    "EV-002",
+    "EV-003",
+    "EV-004",
+    "EV-005",
+    "EV-006"
+  ],
+  "evidence_table": [
+    {
+      "evidence_id": "EV-001",
+      "source": "app/customs-enrichment-svc",
+      "timestamp": "2026-12-19T16:22:10Z",
+      "quarantined": false,
+      "excerpt": "WARN External API `https://api.customs-partner.example/v2/classify` returned HTTP 429 Too Many Requests (Retry-After: 30s). Retrying immediately (attempt 5/10, backoff=0ms)."
+    },
+    {
+      "evidence_id": "EV-002",
+      "source": "app/dispatch-router",
+      "timestamp": "2026-12-19T16:22:18Z",
+      "quarantined": false,
+      "excerpt": "ERROR Upstream timeout calling customs-enrichment-svc after 10000ms; worker thread pool exhausted (200/200 threads blocked waiting on enrichment)."
+    },
+    {
+      "evidence_id": "EV-003",
+      "source": "prometheus/customs-enrichment-svc",
+      "timestamp": "2026-12-19T16:23:00Z",
+      "quarantined": false,
+      "excerpt": "outbound_customs_api_rps=4800 (partner quota: 500 rps); outbound_429_ratio=0.89; downstream_dispatch_504_ratio=0.38; p99_latency_ms=14200."
+    },
+    {
+      "evidence_id": "EV-004",
+      "source": "argocd/customs-enrichment-svc",
+      "timestamp": "2026-12-19T16:10:00Z",
+      "quarantined": false,
+      "excerpt": "Deploy v3.8.0 (commit c71d0e3): increased max_retries from 2 to 10 and accidentally set retry_backoff_ms=0 while migrating HTTP client."
+    },
+    {
+      "evidence_id": "EV-005",
+      "source": "config/customs-enrichment.yaml",
+      "timestamp": "2026-12-19T16:10:00Z",
+      "quarantined": false,
+      "excerpt": "http_client: { max_retries: 10, retry_backoff_ms: 0, respect_retry_after: false, circuit_breaker_enabled: false }"
+    },
+    {
+      "evidence_id": "EV-006",
+      "source": "runbook/external-api-rate-limit.md",
+      "timestamp": "2026-10-12T08:00:00Z",
+      "quarantined": false,
+      "excerpt": "Mitigation: rollback v3.8.0 or enable exponential backoff + circuit breaker (`respect_retry_after: true`, `max_retries: 2`) to shed retry storm and restore partner RPS below 500."
+    }
+  ],
+  "proposed_actions": [
+    {
+      "action_id": "ACT-001",
+      "title": "Rollback to previous stable version",
+      "description": "Revert customs\u2011enrichment\u2011svc to the pre\u2011v3.8.0 release (e.g., v3.7.x) which has safe retry settings, eliminating the zero\u2011backoff storm and restoring outbound RPS below the partner quota as recommended in the rate\u2011limit runbook [EV-006]",
+      "command_or_change": "argocd app set customs-enrichment-svc --revision <previous\u2011commit\u2011hash>",
+      "risk_level": "medium",
+      "rollback_plan": "If the rollback introduces regressions, redeploy v3.8.0 with corrected config (see ACT-002). Verify post\u2011rollback metrics: outbound RPS <500, 429 ratio <0.1, downstream 504 ratio <0.05, p99 latency <2\u202fs [EV-003]",
+      "citations": [
+        "EV-006"
+      ],
+      "requires_human_approval": true,
+      "flagged_unsafe": false,
+      "has_ungrounded_identifiers": false,
+      "status": "PROPOSED_NOT_APPLIED"
+    },
+    {
+      "action_id": "ACT-002",
+      "title": "Apply safe HTTP client configuration",
+      "description": "Update config/customs-enrichment.yaml to enable exponential backoff, respect Retry\u2011After, limit retries to 2, and enable circuit breaker as per runbook guidance, then redeploy v3.8.0. This mitigates the retry storm without full rollback [EV-006]",
+      "command_or_change": "sed -i 's/max_retries: 10/max_retries: 2/' config/customs-enrichment.yaml && sed -i 's/retry_backoff_ms: 0/retry_backoff_ms: 1000/' config/customs-enrichment.yaml && sed -i 's/respect_retry_after: false/respect_retry_after: true/' config/customs-enrichment.yaml && sed -i 's/circuit_breaker_enabled: false/circuit_breaker_enabled: true/' config/customs-enrichment.yaml",
+      "risk_level": "low",
+      "rollback_plan": "If issues arise, revert the config file to its prior state using version control and redeploy. Monitor the same metrics as in ACT-001 to confirm recovery [EV-003]",
+      "citations": [
+        "EV-006"
+      ],
+      "requires_human_approval": true,
+      "flagged_unsafe": false,
+      "has_ungrounded_identifiers": false,
+      "status": "PROPOSED_NOT_APPLIED"
+    }
+  ],
+  "security_summary": {
+    "total_security_events": 0,
+    "quarantined_evidence_ids": [],
+    "detections": [],
+    "unsafe_command_findings_count": 0,
+    "grounding_findings_count": 0
+  },
+  "human_approval_required": true,
+  "approval_checklist": [
+    "[ ] Confirmed every cited evidence ID matches live observability dashboards.",
+    "[ ] Verified blast radius and rollback plan for each proposed action.",
+    "[ ] Confirmed no quarantined prompt-injection payloads influenced the diagnosis.",
+    "[ ] Explicit on-call engineer sign-off recorded before executing any write action."
+  ],
+  "model_metadata": {
+    "provider": "GroqCloud (free tier, OpenAI-compatible)",
+    "endpoint": "https://api.groq.com/openai/v1",
+    "model_requested": "openai/gpt-oss-120b",
+    "model_used": "openai/gpt-oss-120b",
+    "fallback_model": "openai/gpt-oss-20b",
+    "fallback_used": false,
+    "temperature": 0.1,
+    "seed": 42,
+    "prompt_hashes": {
+      "stage1_detect_system_prompt_sha256": "6ee07143fef8ef2c315b8111ce5b4fcbdcd8ecad04ce43f584ea6c16de42b86f",
+      "synthesis_system_prompt_sha256": "145e49d0a6657342ac9c08f5d328f760b65cead424e84088b531cf7c3794b2df"
+    },
+    "playbook_used": "api_rate_limit"
+  },
+  "remediation_confidence": 0.85,
+  "unsafe_command_findings": [],
+  "grounding_findings": [],
+  "playbook_used": "api_rate_limit",
+  "grouped_alert_ids": [
+    "INC-FEDEX-003"
+  ],
+  "first_affected_component": "customs-enrichment-svc",
+  "severity_justification": "High latency (p99 14.2s) and 38% 504 errors downstream indicate SLA breach and cascading impact on dispatch-router [EV-001,EV-002,EV-003]",
+  "symptom_summary": "High p99 latency (14.2\u202fs) in customs\u2011enrichment\u2011svc, outbound RPS 4800\u202f>\u202f500 quota, 429 ratio 0.89, downstream 504 ratio 0.38, thread\u2011pool exhaustion (200/200 threads) in dispatch\u2011router [EV-001][EV-002][EV-003]",
+  "underlying_root_cause": "Misconfigured HTTP client in v3.8.0 (max_retries=10, retry_backoff_ms=0, respect_retry_after=false, circuit_breaker_enabled=false) caused immediate retries on 429 responses, breaching partner rate limits and cascading timeouts downstream [EV-004][EV-005][EV-001][EV-003]",
+  "upstream_dependencies": [
+    "external customs partner API"
+  ],
+  "downstream_blast_radius": [
+    "dispatch-router service",
+    "downstream callers of dispatch-router"
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Zero\u2011backoff, high\u2011retry HTTP client config caused retry storm",
+      "status": "confirmed",
+      "supporting_evidence_ids": [
+        "EV-001",
+        "EV-003",
+        "EV-004",
+        "EV-005"
+      ],
+      "refuting_evidence_ids": []
+    },
+    {
+      "id": "H2",
+      "statement": "Insufficient thread\u2011pool size in dispatch\u2011router caused 504s",
+      "status": "inconclusive",
+      "supporting_evidence_ids": [
+        "EV-002"
+      ],
+      "refuting_evidence_ids": [
+        "EV-001",
+        "EV-003"
+      ]
+    }
+  ],
+  "loops_count": 0
+}

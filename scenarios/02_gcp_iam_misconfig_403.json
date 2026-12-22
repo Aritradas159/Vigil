@@ -1,0 +1,52 @@
+{
+  "incident_id": "INC-FEDEX-002",
+  "title": "GCP Data Ingestion 403 Permission Denied After Terraform IAM Change",
+  "service": "gcs-telemetry-ingestor",
+  "alert_summary": "SEV1: gcs-telemetry-ingestor failing 100% of batch loads into BigQuery dataset `prod_fedex_raw` with HTTP 403 Access Denied since 15:15Z.",
+  "logs": [
+    {
+      "id": "EV-001",
+      "source": "gcp-logging/gcs-telemetry-ingestor",
+      "timestamp": "2026-12-19T15:16:04Z",
+      "content": "ERROR google.api_core.exceptions.Forbidden: 403 Access Denied: User `sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com` does not have `bigquery.tables.updateData` permission on `fedex-data-prod:prod_fedex_raw.hub_telemetry`."
+    },
+    {
+      "id": "EV-002",
+      "source": "gcp-audit/iam",
+      "timestamp": "2026-12-19T15:14:22Z",
+      "content": "AUDIT SetIamPolicy on project `fedex-data-prod`: removed binding `roles/bigquery.dataEditor` from `serviceAccount:sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com` (actor: terraform-ci)."
+    }
+  ],
+  "metrics": [
+    {
+      "id": "EV-003",
+      "source": "cloud-monitoring/ingestion",
+      "timestamp": "2026-12-19T15:18:00Z",
+      "content": "bq_load_error_rate{status='403'}=1.00; dead_letter_queue_depth=48200 files (rising); gcs_bucket_read_success_rate=1.00."
+    }
+  ],
+  "deployments": [
+    {
+      "id": "EV-004",
+      "source": "terraform/gcp-iam-prod",
+      "timestamp": "2026-12-19T15:14:00Z",
+      "content": "Terraform apply #882 (PR #1104 'Least-privilege IAM cleanup'): replaced `roles/bigquery.dataEditor` with `roles/bigquery.dataViewer` on `sa-ingest-prod`."
+    }
+  ],
+  "config": [
+    {
+      "id": "EV-005",
+      "source": "terraform/iam_bindings.tf",
+      "timestamp": "2026-12-19T15:14:00Z",
+      "content": "resource google_project_iam_member ingest_bq { role = \"roles/bigquery.dataViewer\", member = \"serviceAccount:sa-ingest-prod@fedex-data-prod.iam.gserviceaccount.com\" }"
+    }
+  ],
+  "runbooks": [
+    {
+      "id": "EV-006",
+      "source": "runbook/gcp-iam-rollback.md",
+      "timestamp": "2026-11-05T10:00:00Z",
+      "content": "Restore `roles/bigquery.dataEditor` (scoped to dataset `prod_fedex_raw`) via Terraform PR revert and `terraform apply`, verify 403 rate drops to 0%, then replay DLQ files after human approval."
+    }
+  ]
+}
